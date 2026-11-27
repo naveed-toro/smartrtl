@@ -27,8 +27,9 @@ const SMART_HOME = process.env.SMARTRTL_HOME || path.join(process.env.LOCALAPPDA
 const COPIES = path.join(SMART_HOME, "claude");
 const MARKER = "smartrtl-patched.json";
 // Raised whenever what goes into a copy changes, so launch.ps1 rebuilds the copy of the same
-// Claude version. 3: the copy's own icon and taskbar button.
-const PATCH_REVISION = 3;
+// Claude version. 3: the copy's own icon and taskbar button. 4: its notifications no longer
+// open the installed Claude.
+const PATCH_REVISION = 4;
 const ICON = "smartrtl-icon";   // .png for the windows, .ico for the shortcut and a pin
 const HOOK_LINE = 'require("./smartrtl-hook.js");';
 const APP_ROOT = path.resolve(__dirname, "..");

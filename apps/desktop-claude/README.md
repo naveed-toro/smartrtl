@@ -60,7 +60,7 @@ the copy, the `claude://` registration. The installed Claude was never changed.
 | | |
 |---|---|
 | `src/patch.js` | makes the copy, loads the hook first, turns off the asar integrity check, marks its icon (`packages/mark`) |
-| `src/hook.js` | runs inside the copy: hands claude.ai pages the payload, refuses `claude://`, marks the copy |
+| `src/hook.js` | runs inside the copy: hands claude.ai pages the payload, refuses `claude://`, marks the copy, keeps a click on its notifications from opening the installed Claude |
 | `src/injected/payload.js` | the claude.ai adapter - where the answers, the box and sent messages are |
 | `build/bundle-payload.js` | builds `dist/payload.js` from the rule, the engine and the adapter |
 | `src/launch.ps1` | what the shortcut runs: re-copies when Claude has updated, then opens it |

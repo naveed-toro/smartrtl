@@ -3,7 +3,7 @@
 param([string]$StatusDirectory)
 $ErrorActionPreference = 'Stop'
 # The same number as PATCH_REVISION in patch.js: a copy made with another one is rebuilt.
-$patchRevision = 3
+$patchRevision = 4
 $app = Split-Path $PSScriptRoot -Parent
 $pkg = Get-AppxPackage -Name Claude | Sort-Object Version -Descending | Select-Object -First 1
 if (-not $pkg) { throw 'The original Claude package is not installed.' }

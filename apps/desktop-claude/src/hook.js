@@ -13,7 +13,7 @@
 // identity, so Windows would put both on one taskbar button with one icon, and both windows
 // are titled "Claude". The copy's windows get a taskbar button of their own with Claude's icon
 // marked in its corner (packages/mark), and "(SmartRTL)" after their titles and the tray
-// tooltip.
+// tooltip. And a click on one of the copy's notifications no longer opens the installed app.
 "use strict";
 try {
   const { app, autoUpdater } = require("electron");
@@ -121,4 +121,43 @@ try {
       };
     }
   } catch (e) { /* the copy works the same, only unmarked */ }
+
+  // Its notifications. The copy shows them under the installed app's package identity, so a
+  // click on one also makes Windows start the installed app's claude.exe, with the
+  // notification's launch text as its command line: the other Claude opened by itself. That
+  // text is now "--version", on which the installed Claude exits before it opens anything.
+  // The copy still gets the click, as before. The notification is otherwise the one Electron
+  // would have made; one this cannot make the same is left to Electron.
+  try {
+    const { Notification } = require("electron");
+    if (process.platform === "win32" && process.windowsStore && Notification) {
+      const LAUNCH = "--version";
+      const icon = path.join(process.resourcesPath, "icon.png");
+      const text = (value) => String(value)
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const toast = (n) => {
+        const actions = n.actions || [];
+        if (n.hasReply || n.timeoutType === "never" || actions.some((a) => a.type && a.type !== "button")) return null;
+        const lines = n.title && n.body ? [n.title, n.body] : [n.title || n.body || "[no message]"];
+        return `<toast launch="${LAUNCH}">` +
+          (n.groupId && n.groupTitle ? `<header id="${text(n.groupId)}" title="${text(n.groupTitle)}" arguments="${LAUNCH}"/>` : "") +
+          '<visual><binding template="ToastGeneric">' + lines.map((line) => `<text>${text(line)}</text>`).join("") +
+          (fs.existsSync(icon) ? `<image id="1" placement="appLogoOverride" hint-crop="none" src="${text(icon)}"/>` : "") +
+          "</binding></visual>" +
+          (actions.length ? "<actions>" + actions.map((a, i) => `<action activationType="foreground" ` +
+            `arguments="type=action&amp;action=${i}&amp;tag=${text(n.id)}&amp; ${LAUNCH}" content="${text(a.text)}"/>`).join("") + "</actions>" : "") +
+          (n.silent ? '<audio silent="true"/>' : "") +
+          "</toast>";
+      };
+      const show = Notification.prototype.show;
+      Notification.prototype.show = function () {
+        if (!this.toastXml) {
+          const xml = toast(this);
+          if (xml) this.toastXml = xml;
+        }
+        return show.call(this);
+      };
+    }
+  } catch (e) { /* notifications are shown as Electron makes them */ }
 } catch (e) { /* never stand between Claude and its own start */ }
