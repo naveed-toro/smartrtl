@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { removeOtherCopies } = require('../src/patch.js');
+const { removeOtherCopies, keepIcon } = require('../src/patch.js');
 
 function copies(names) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'smartrtl-copies-'));
@@ -43,6 +43,26 @@ test('a copy whose program is running is left whole', { skip: process.platform !
   }
   await new Promise((resolve) => setTimeout(resolve, 500));   // Windows lets go of the program
   removeOtherCopies(root, path.join(root, '6.28899.6.0'));
+  assert.deepEqual(fs.readdirSync(root), ['6.28899.6.0']);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('the icon of the shortcut and a pin outlives the copy it came from', () => {
+  const root = copies(['6.28899.6.0', '7.0.0.0']);
+  fs.writeFileSync(path.join(root, '6.28899.6.0', 'smartrtl-icon.ico'), 'old');
+  const kept = path.join(root, 'smartrtl-icon.ico');
+  assert.equal(keepIcon(path.join(root, '6.28899.6.0')), kept);
+  fs.writeFileSync(path.join(root, '7.0.0.0', 'smartrtl-icon.ico'), 'new');
+  assert.equal(keepIcon(path.join(root, '7.0.0.0')), kept);
+  removeOtherCopies(root, path.join(root, '7.0.0.0'));
+  assert.deepEqual(fs.readdirSync(root).sort(), ['7.0.0.0', 'smartrtl-icon.ico']);
+  assert.equal(fs.readFileSync(kept, 'utf8'), 'new');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("without a marked icon the shortcut keeps claude.exe's", () => {
+  const root = copies(['6.28899.6.0']);
+  assert.equal(keepIcon(path.join(root, '6.28899.6.0')), path.join(root, '6.28899.6.0', 'claude.exe'));
   assert.deepEqual(fs.readdirSync(root), ['6.28899.6.0']);
   fs.rmSync(root, { recursive: true, force: true });
 });

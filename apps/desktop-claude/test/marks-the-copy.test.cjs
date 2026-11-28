@@ -10,7 +10,7 @@ const source = fs.readFileSync(path.join(sourceRoot, 'hook.js'), 'utf8');
 const copy = path.join('copies', '6.6395.0.0');
 const relaunch = 'powershell.exe -File "launch.ps1"';
 
-function load({ withIcon }) {
+function load({ withIcon, kept = true }) {
   const app = new EventEmitter(), autoUpdater = new EventEmitter();
   app.getName = () => 'Claude'; app.getVersion = () => '6.6395.0'; app.getPath = () => 'profile';
   app.whenReady = () => Promise.resolve();
@@ -20,6 +20,7 @@ function load({ withIcon }) {
   const fakeFs = {
     readFileSync: (p) => (p === path.join(copy, 'smartrtl-patched.json')
       ? JSON.stringify({ patchRevision: 3, relaunch }) : 'window.payload=1;'),
+    existsSync: (p) => kept && p === path.join('copies', 'smartrtl-icon.ico'),
     mkdirSync() {}, writeFileSync() {},
   };
   vm.runInNewContext(source, {
@@ -60,10 +61,17 @@ test('the windows get a taskbar button of their own, with the marked icon, pinne
   assert.equal(win.icon, icon);
   assert.deepEqual({ ...win.details }, {
     appId: 'SmartRTL.Claude',
-    appIconPath: path.join(copy, 'smartrtl-icon.ico'),
+    appIconPath: path.join('copies', 'smartrtl-icon.ico'),
     relaunchCommand: relaunch,
     relaunchDisplayName: 'Claude (SmartRTL)',
   });
+});
+
+test("a pin takes the copy's own icon when none is kept beside the copies", () => {
+  const { app } = load({ withIcon: true, kept: false });
+  const win = window('Claude');
+  app.emit('browser-window-created', {}, win);
+  assert.equal(win.details.appIconPath, path.join(copy, 'smartrtl-icon.ico'));
 });
 
 test("without the marked icon the windows stay on Claude's button, still named", () => {

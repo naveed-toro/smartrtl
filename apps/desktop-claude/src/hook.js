@@ -110,11 +110,13 @@ try {
     const icon = nativeImage.createFromPath(path.join(copy, "smartrtl-icon.png"));
     if (!icon.isEmpty()) {
       const { relaunch } = JSON.parse(fs.readFileSync(path.join(copy, "smartrtl-patched.json"), "utf8"));
+      // A pin takes this icon: the one patch.js keeps beside the copies outlives this copy.
+      const kept = path.join(path.dirname(copy), "smartrtl-icon.ico");
       button = {
         icon,
         details: {
           appId: "SmartRTL.Claude",
-          appIconPath: path.join(copy, "smartrtl-icon.ico"),
+          appIconPath: fs.existsSync(kept) ? kept : path.join(copy, "smartrtl-icon.ico"),
           relaunchCommand: relaunch,   // a pinned button opens the copy through launch.ps1
           relaunchDisplayName: marked(app.getName()),
         },

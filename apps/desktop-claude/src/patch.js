@@ -29,8 +29,8 @@ const COPIES = path.join(SMART_HOME, "claude");
 const MARKER = "smartrtl-patched.json";
 // Raised whenever what goes into a copy changes, so launch.ps1 rebuilds the copy of the same
 // Claude version. 3: the copy's own icon and taskbar button. 4: its notifications no longer
-// open the installed Claude.
-const PATCH_REVISION = 4;
+// open the installed Claude. 5: a pin of its button takes the icon kept beside the copies.
+const PATCH_REVISION = 5;
 const ICON = "smartrtl-icon";   // .png for the windows, .ico for the shortcut and a pin
 const HOOK_LINE = 'require("./smartrtl-hook.js");';
 const APP_ROOT = path.resolve(__dirname, "..");
@@ -168,19 +168,40 @@ function removeOtherCopies(copies, keep) {
   }
 }
 
+// The icon of the shortcut and of a pin is kept beside the copies, not inside one: the copy it
+// came from is removed after the next Claude update, and a pin still pointing into it shows a
+// blank button.
+function keepIcon(target) {
+  const marked = path.join(target, ICON + ".ico");
+  if (!fs.existsSync(marked)) return path.join(target, "claude.exe");
+  const kept = path.join(path.dirname(target), ICON + ".ico");
+  try {
+    fs.copyFileSync(marked, kept);
+    return kept;
+  } catch (e) {
+    return marked;
+  }
+}
+
 // Start menu: "Claude (SmartRTL)" runs launch.ps1, which makes a fresh copy whenever the
-// installed Claude has updated, then opens it.
+// installed Claude has updated, then opens it. Windows keeps shortcuts of its own for the
+// copy's taskbar button - a pin, and the one it saves when the copy is opened - and does not
+// follow this one when it changes: those are pointed at the kept icon too.
 function shortcut(target) {
   const q = (s) => s.replace(/'/g, "''");
   const link = path.join(process.env.APPDATA, "Microsoft", "Windows", "Start Menu", "Programs", "Claude (SmartRTL).lnk");
-  const icon = path.join(target, ICON + ".ico");
+  const pinned = path.join(process.env.APPDATA, "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned");
+  const icon = `'${q(keepIcon(target))},0'`;
   execFileSync("powershell.exe", ["-NoProfile", "-Command",
-    `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${q(link)}');` +
+    `$shell=New-Object -ComObject WScript.Shell;$s=$shell.CreateShortcut('${q(link)}');` +
     `$s.TargetPath='powershell.exe';$s.Arguments='${q(LAUNCH_ARGS)}';$s.WindowStyle=7;` +
-    `$s.WorkingDirectory='${q(APP_ROOT)}';` +
-    `$s.IconLocation='${q(fs.existsSync(icon) ? icon : path.join(target, "claude.exe"))},0';$s.Save()`]);
+    `$s.WorkingDirectory='${q(APP_ROOT)}';$s.IconLocation=${icon};$s.Save();` +
+    `$app=New-Object -ComObject Shell.Application;` +
+    `Get-ChildItem -LiteralPath '${q(pinned)}' -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {` +
+    `if ($app.Namespace($_.DirectoryName).ParseName($_.Name).ExtendedProperty('System.AppUserModel.ID') -eq 'SmartRTL.Claude') {` +
+    `$p=$shell.CreateShortcut($_.FullName);if ($p.IconLocation -ne ${icon}) {$p.IconLocation=${icon};$p.Save()}}}`]);
   console.log(`shortcut: ${link}`);
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message || e); process.exit(1); });
-module.exports = { removeOtherCopies };
+module.exports = { removeOtherCopies, keepIcon };

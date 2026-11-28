@@ -26,8 +26,9 @@ it is open: the pin opens it through `launch.ps1`, like the shortcut. A pin is y
 before removing the copy.
 
 When Claude updates, the shortcut makes a fresh copy of the new version before opening it
-(about a minute, once per update) and removes the old copy. This folder has to stay where it
-is for that to work.
+(about a minute, once per update) and removes the old copy. The icon stays beside the copies,
+in `%LOCALAPPDATA%\SmartRTL\claude`, so the shortcut and a pin keep theirs. This folder has
+to stay where it is for that to work.
 
 ## Package-context updater preview (2026-11-15)
 
