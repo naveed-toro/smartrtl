@@ -36,6 +36,7 @@ test('a copy whose program is running is left whole', { skip: process.platform !
     assert.equal(running.exitCode, null, 'the stand-in program is running');
     removeOtherCopies(root, path.join(root, '6.28899.6.0'));
     assert.deepEqual(fs.readdirSync(root).sort(), ['6.28899.2.0', '6.28899.6.0']);
+    assert.ok(fs.existsSync(exe));
     assert.ok(fs.existsSync(path.join(root, '6.28899.2.0', 'resources', 'app.asar')));
   } finally {
     running.kill();

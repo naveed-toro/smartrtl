@@ -149,9 +149,9 @@ async function main() {
 }
 
 // launch.ps1 only ever opens the copy of the installed version, so every other copy - older
-// versions and the ones set aside above - is never used again, and each is about 0.75 GB. Each
-// is moved aside before it is deleted, for the same reason as above: one that is open stays
-// whole, for the next rebuild to take away.
+// versions and the ones set aside above - is never used again, and each is about 0.75 GB. One
+// that is open stays whole, for the next rebuild to take away: Windows can rename the folder of
+// a running program, but never delete the program itself, so its claude.exe goes first.
 function removeOtherCopies(copies, keep) {
   for (const entry of fs.readdirSync(copies, { withFileTypes: true })) {
     const dir = path.join(copies, entry.name);
@@ -159,6 +159,7 @@ function removeOtherCopies(copies, keep) {
     const doomed = entry.name.endsWith(".removing") ? dir : dir + ".removing";
     requireWithin(copies, doomed);
     try {
+      fs.rmSync(path.join(dir, "claude.exe"), { force: true });
       if (doomed !== dir) fs.renameSync(dir, doomed);
       fs.rmSync(doomed, { recursive: true, force: true });
       console.log(`removed the old copy ${entry.name}`);
