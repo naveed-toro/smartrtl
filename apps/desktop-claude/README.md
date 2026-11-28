@@ -26,7 +26,8 @@ it is open: the pin opens it through `launch.ps1`, like the shortcut. A pin is y
 before removing the copy.
 
 When Claude updates, the shortcut makes a fresh copy of the new version before opening it
-(about a minute, once per update). This folder has to stay where it is for that to work.
+(about a minute, once per update) and removes the old copy. This folder has to stay where it
+is for that to work.
 
 ## Package-context updater preview (2026-11-15)
 
@@ -34,7 +35,7 @@ The launcher now starts the RTL executable with the installed Claude package's W
 identity using `Invoke-CommandInDesktopPackage`. This tests whether Claude's own updater
 can run inside the RTL copy, instead of requiring the original app to be opened separately.
 The original signed package and updater code are not modified. Quit either Claude fully
-before starting the other. Existing profiles and the previous RTL executable are retained.
+before starting the other. Existing profiles are retained.
 
 The hook records `windowsStore` and native updater events in `claude-native-updates.json`
 beside its status reports. `launch.ps1 -StatusDirectory <folder>` puts diagnostic reports

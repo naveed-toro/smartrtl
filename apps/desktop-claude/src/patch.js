@@ -11,7 +11,8 @@
  *
  * Nothing else is changed - no certificate, no admin rights, no other file. A Start menu
  * shortcut "Claude (SmartRTL)" runs launch.ps1, which calls this again whenever Claude has
- * updated, so the copy follows the installed version. uninstall.js takes all of it away.
+ * updated, so the copy follows the installed version; the copy it replaces is removed.
+ * uninstall.js takes all of it away.
  *
  *   node src/patch.js [--force]
  */
@@ -131,8 +132,8 @@ async function main() {
     relaunch: `powershell.exe ${LAUNCH_ARGS}`,
   }, null, 1));
 
-  // 5. in place, preserving older copies. The old copy is moved aside first: a move either
-  // happens whole or not at all, so a copy that is open is never left half deleted.
+  // 5. in place. The old copy is moved aside first: a move either happens whole or not at
+  // all, so a copy that is open is never left half deleted.
   if (fs.existsSync(target)) {
     requireWithin(COPIES, target);
     try { fs.renameSync(target, target + ".old-" + Date.now()); }
@@ -142,9 +143,29 @@ async function main() {
     }
   }
   fs.renameSync(building, target);
-  // Retain the previous known-working copy until the new package-context launch is verified.
   shortcut(target);
+  removeOtherCopies(COPIES, target);
   console.log(`done: ${target}`);
+}
+
+// launch.ps1 only ever opens the copy of the installed version, so every other copy - older
+// versions and the ones set aside above - is never used again, and each is about 0.75 GB. Each
+// is moved aside before it is deleted, for the same reason as above: one that is open stays
+// whole, for the next rebuild to take away.
+function removeOtherCopies(copies, keep) {
+  for (const entry of fs.readdirSync(copies, { withFileTypes: true })) {
+    const dir = path.join(copies, entry.name);
+    if (!entry.isDirectory() || dir === keep || entry.name.endsWith(".building")) continue;
+    const doomed = entry.name.endsWith(".removing") ? dir : dir + ".removing";
+    requireWithin(copies, doomed);
+    try {
+      if (doomed !== dir) fs.renameSync(dir, doomed);
+      fs.rmSync(doomed, { recursive: true, force: true });
+      console.log(`removed the old copy ${entry.name}`);
+    } catch (e) {
+      console.warn(`kept the old copy ${entry.name} for the next rebuild (${e.code || e.message})`);
+    }
+  }
 }
 
 // Start menu: "Claude (SmartRTL)" runs launch.ps1, which makes a fresh copy whenever the
@@ -161,4 +182,5 @@ function shortcut(target) {
   console.log(`shortcut: ${link}`);
 }
 
-main().catch((e) => { console.error(e.message || e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error(e.message || e); process.exit(1); });
+module.exports = { removeOtherCopies };
