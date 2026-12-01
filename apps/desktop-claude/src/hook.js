@@ -19,6 +19,9 @@ try {
   const { app, autoUpdater } = require("electron");
   const fs = require("fs");
   const path = require("path");
+  const copy = path.dirname(process.execPath);
+  let marker = {};
+  try { marker = JSON.parse(fs.readFileSync(path.join(copy, "smartrtl-patched.json"), "utf8")); } catch {}
 
   // Claude's links (claude://) belong to the installed app. Left alone, the copy registers
   // them to itself on every start, and from then on Windows hands every Claude link - and
@@ -41,6 +44,22 @@ try {
   }
   app.whenReady().then(() => {runtime.userData=app.getPath("userData");runtime.ready=true;saveRuntime()});
   saveRuntime();
+
+  // The launcher checks after a cold start. Pick up updates installed during a long
+  // session too. The worker exits immediately if a build is already in progress.
+  if (process.platform === "win32" && marker.maintenance) {
+    app.whenReady().then(() => {
+      const poll = setInterval(() => {
+        const child = require("node:child_process").spawn("powershell.exe", [
+          "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File",
+          marker.maintenance, "-LaunchedCopy", path.basename(copy),
+        ], { windowsHide: true, stdio: "ignore" });
+        child.on("error", () => {});
+        child.unref();
+      }, 30 * 60 * 1000);
+      poll.unref();
+    });
+  }
 
   const ours = (url) => {
     try {
@@ -106,10 +125,9 @@ try {
     // A taskbar button of their own needs the marked icon patch.js built beside claude.exe.
     // Without it the windows stay on Claude's button: a button of their own with Claude's
     // plain icon would be harder to tell apart, not easier.
-    const copy = path.dirname(process.execPath);
     const icon = nativeImage.createFromPath(path.join(copy, "smartrtl-icon.png"));
     if (!icon.isEmpty()) {
-      const { relaunch } = JSON.parse(fs.readFileSync(path.join(copy, "smartrtl-patched.json"), "utf8"));
+      const { relaunch } = marker;
       // A pin takes this icon: the one patch.js keeps beside the copies outlives this copy.
       const kept = path.join(path.dirname(copy), "smartrtl-icon.ico");
       button = {

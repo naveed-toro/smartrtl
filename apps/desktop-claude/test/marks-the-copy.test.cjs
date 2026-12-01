@@ -14,7 +14,7 @@ function load({ withIcon, kept = true }) {
   const app = new EventEmitter(), autoUpdater = new EventEmitter();
   app.getName = () => 'Claude'; app.getVersion = () => '6.6395.0'; app.getPath = () => 'profile';
   app.whenReady = () => Promise.resolve();
-  class Tray { setToolTip(text) { this.toolTip = text; } }
+  class Tray extends EventEmitter { setToolTip(text) { this.toolTip = text; } }
   const icon = { isEmpty: () => !withIcon };
   const nativeImage = { createFromPath: (p) => (p === path.join(copy, 'smartrtl-icon.png') ? icon : null) };
   const fakeFs = {
@@ -90,4 +90,22 @@ test("only Claude's own tray tooltip is marked", () => {
   other.setToolTip('Some extension');
   assert.equal(own.toolTip, 'Claude (SmartRTL)');
   assert.equal(other.toolTip, 'Some extension');
+});
+
+test("marking Claude's tray icon preserves its native Quick Entry click with the main window hidden", () => {
+  const { app, Tray } = load({ withIcon: true });
+  const main = window('Claude');
+  const tray = new Tray();
+  let visible = false, quickClicks = 0;
+  main.webContents = { getURL: () => 'file:///copy/resources/app.asar/.vite/renderer/main_window/index.html#chat' };
+  main.isVisible = () => visible;
+  main.isMinimized = main.isDestroyed = () => false;
+  main.show = () => { visible = true; };
+  app.emit('browser-window-created', {}, main);
+  tray.setToolTip('Claude');
+  tray.on('click', () => { quickClicks++; });
+  main.emit('hide');
+  tray.emit('click');
+  assert.equal(visible, false);
+  assert.equal(quickClicks, 1);
 });

@@ -6,6 +6,12 @@ const vm=require('node:vm');
 const {EventEmitter}=require('node:events');
 const sourceRoot=path.resolve(__dirname,'../src');
 const source=fs.readFileSync(path.join(sourceRoot,'hook.js'),'utf8');
+test('Windows launcher opens a ready copy before any maintenance', {skip: process.platform !== 'win32'}, () => {
+  require('node:child_process').execFileSync('powershell.exe', [
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'launch.test.ps1'),
+    '-TempRoot', require('node:os').tmpdir(),
+  ], {windowsHide: true, stdio: 'inherit'});
+});
 test('the existing injection listener survives and update events are reported without URLs or chat data',async()=>{
  const app=new EventEmitter(),updater=new EventEmitter(),written=new Map();
  app.getVersion=()=> '5.11492.5';app.getPath=()=> 'test-profile';app.whenReady=()=>Promise.resolve();

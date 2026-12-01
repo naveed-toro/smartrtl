@@ -16,8 +16,9 @@ npm install
 npm run patch
 ```
 
-Then open **Claude (SmartRTL)** from the Start menu. Open one of the two - Claude or Claude
-(SmartRTL) - at a time; quit the other from its tray icon first.
+Open **Claude (SmartRTL)** from Start for the RTL copy and **Claude** for the original.
+You can open them in either order and keep both windows open. Clicking the SmartRTL
+shortcut again reopens the running RTL copy, including when the original is also open.
 
 The copy has a taskbar button of its own, with Claude's icon marked in its lower right corner,
 and "Claude (SmartRTL)" as its window title (Alt+Tab, the taskbar preview) and tray tooltip. A
@@ -25,8 +26,14 @@ plain Claude icon means the installed Claude. To pin the copy, pin its own taskb
 it is open: the pin opens it through `launch.ps1`, like the shortcut. A pin is yours - unpin it
 before removing the copy.
 
-When Claude updates, the shortcut makes a fresh copy of the new version before opening it
-(about a minute, once per update) and removes the old copy. The icon stays beside the copies,
+With the tray enabled, **X** hides the main window. A click on the tray icon uses Claude's
+own Quick Entry. Open **Claude (SmartRTL)** from Start, use its taskbar pin, or choose
+**Show App** from the tray menu to bring back the full window. **Exit** quits Claude.
+
+After a full exit the shortcut opens a completed copy immediately and checks the installed
+Claude version in the background. During a long session it checks again every 30 minutes.
+A new version is prepared beside the running copy and takes effect on the next full start.
+Only a first launch with no usable copy waits for preparation. The icon stays beside the copies,
 in `%LOCALAPPDATA%\SmartRTL\claude`, so the shortcut and a pin keep theirs. This folder has
 to stay where it is for that to work.
 
@@ -35,8 +42,7 @@ to stay where it is for that to work.
 The launcher now starts the RTL executable with the installed Claude package's Windows
 identity using `Invoke-CommandInDesktopPackage`. This tests whether Claude's own updater
 can run inside the RTL copy, instead of requiring the original app to be opened separately.
-The original signed package and updater code are not modified. Quit either Claude fully
-before starting the other. Existing profiles are retained.
+The original signed package and updater code are not modified. Existing profiles are retained.
 
 The hook records `windowsStore` and native updater events in `claude-native-updates.json`
 beside its status reports. `launch.ps1 -StatusDirectory <folder>` puts diagnostic reports
@@ -44,8 +50,8 @@ in an explicit folder. Source tests run with `npm run test:native-updates`.
 
 This remains a preview until a live package-identity launch, updater check and actual update
 restart have been observed. Windows may relaunch the original executable after an update;
-automatic return to the RTL copy has not been established. The launcher still rebuilds
-from the installed version on its next invocation. Microsoft's package-context command is
+automatic return to the RTL copy has not been established. The background worker prepares
+the version Windows has installed. Microsoft's package-context command is
 a debugging facility, not a promise of production-equivalent activation behavior.
 
 ## Remove
@@ -65,7 +71,8 @@ the copy, the `claude://` registration. The installed Claude was never changed.
 | `src/hook.js` | runs inside the copy: hands claude.ai pages the payload, refuses `claude://`, marks the copy, keeps a click on its notifications from opening the installed Claude |
 | `src/injected/payload.js` | the claude.ai adapter - where the answers, the box and sent messages are |
 | `build/bundle-payload.js` | builds `dist/payload.js` from the rule, the engine and the adapter |
-| `src/launch.ps1` | what the shortcut runs: re-copies when Claude has updated, then opens it |
+| `src/launch.ps1` | opens the running or last prepared copy under the installed package identity |
+| `src/update-copy.ps1` | coordinates copy preparation from the shortcut, running app and manual install |
 | `src/uninstall.js` | takes all of it away |
 
 Every page the payload reaches writes a report to `%LOCALAPPDATA%\SmartRTL\status-<page>.json`

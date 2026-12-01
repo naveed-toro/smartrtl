@@ -2,7 +2,7 @@
  * Makes a copy of the installed Claude desktop app that sets the direction of its text.
  *
  * The installed app is never touched: it stays signed, and Windows keeps updating it. This
- * copies it into %LOCALAPPDATA%\SmartRTL\claude\<version>, and in the copy only:
+ * copies it into %LOCALAPPDATA%\SmartRTL\claude\<version>.r<revision>, and in the copy only:
  *
  *   1. puts hook.js and the payload beside the app's own entry, and loads the hook first;
  *   2. turns off the one switch (the asar integrity check) that would refuse a changed app;
@@ -10,8 +10,8 @@
  *      (packages/mark).
  *
  * Nothing else is changed - no certificate, no admin rights, no other file. A Start menu
- * shortcut "Claude (SmartRTL)" runs launch.ps1, which calls this again whenever Claude has
- * updated, so the copy follows the installed version; the copy it replaces is removed.
+ * shortcut "Claude (SmartRTL)" runs launch.ps1. The update worker prepares a new copy beside
+ * the running version and retires old copies after the prepared version is launched.
  * uninstall.js takes all of it away.
  *
  *   node src/patch.js [--force]
@@ -27,10 +27,9 @@ const { writeMarkedIcon } = require("../../../packages/mark/src/icon.js");
 const SMART_HOME = process.env.SMARTRTL_HOME || path.join(process.env.LOCALAPPDATA, "SmartRTL");
 const COPIES = path.join(SMART_HOME, "claude");
 const MARKER = "smartrtl-patched.json";
-// Raised whenever what goes into a copy changes, so launch.ps1 rebuilds the copy of the same
-// Claude version. 3: the copy's own icon and taskbar button. 4: its notifications no longer
-// open the installed Claude. 5: a pin of its button takes the icon kept beside the copies.
-const PATCH_REVISION = 5;
+// A revision gets its own directory so preparing it cannot replace a running executable.
+// 7 restores Claude's native Quick Entry tray click.
+const PATCH_REVISION = 7;
 const ICON = "smartrtl-icon";   // .png for the windows, .ico for the shortcut and a pin
 const HOOK_LINE = 'require("./smartrtl-hook.js");';
 const APP_ROOT = path.resolve(__dirname, "..");
@@ -58,30 +57,73 @@ function installed() {
     return {Version: version, InstallLocation: location};
   }
   const out = execFileSync("powershell.exe", ["-NoProfile", "-Command",
-    "Get-AppxPackage -Name Claude | Select-Object Version, InstallLocation | ConvertTo-Json -Compress"],
+    "Get-AppxPackage -Name Claude -ErrorAction Stop | Sort-Object Version -Descending | Select-Object -First 1 Version, InstallLocation | ConvertTo-Json -Compress"],
     { encoding: "utf8" }).trim();
   if (!out) throw new Error("The Claude desktop app is not installed.");
-  const pkg = JSON.parse(out);
-  return Array.isArray(pkg) ? pkg[pkg.length - 1] : pkg;
+  return JSON.parse(out);
+}
+
+function isReady(target, version) {
+  try {
+    const marker = JSON.parse(fs.readFileSync(path.join(target, MARKER), "utf8"));
+    return marker.version === version && marker.patchRevision === PATCH_REVISION &&
+      fs.existsSync(path.join(target, "claude.exe")) && fs.existsSync(path.join(target, "resources", "app.asar"));
+  } catch { return false; }
+}
+
+function selectCopy(target) {
+  const pointer = path.join(COPIES, "ready-copy.txt");
+  const name = path.basename(target);
+  if (fs.existsSync(pointer) && fs.readFileSync(pointer, "utf8").trim() === name) return;
+  fs.writeFileSync(pointer + ".tmp", name);
+  fs.renameSync(pointer + ".tmp", pointer);
 }
 
 async function main() {
   const force = process.argv.includes("--force");
+  const prepare = process.argv.includes("--prepare");
   const { Version: version, InstallLocation: location } = installed();
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(version)) throw new Error("Invalid installed Claude package version");
   const source = path.join(location, "app");
-  const target = path.join(COPIES, version);
+  const target = path.join(COPIES, version + ".r" + PATCH_REVISION);
 
-  if (!force && fs.existsSync(path.join(target, MARKER)) && JSON.parse(fs.readFileSync(path.join(target, MARKER),"utf8")).patchRevision === PATCH_REVISION) {
+  if (!force && isReady(target, version)) {
+    selectCopy(target);
     console.log(`Claude ${version} is already copied and patched: ${target}`);
-    shortcut(target);
+    if (!prepare) shortcut(target);
+    const launched = process.argv.indexOf("--launched-copy");
+    if (launched >= 0 && process.argv[launched + 1] === path.basename(target)) removeOtherCopies(COPIES, target);
     return;
   }
 
-  // 0. the payload, freshly built from the shared rule and engine
-  execFileSync(process.execPath, [path.join(APP_ROOT, "build/bundle-payload.js")], { stdio: "inherit" });
-
-  // 1. the copy, built beside its final place and moved in only when complete
   const building = target + ".building";
+  // A completed stage can survive a stopped worker or a temporarily locked directory.
+  if (force || !isReady(building, version)) await buildCopy(building, source, version);
+
+  let previous;
+  if (fs.existsSync(target)) {
+    requireWithin(COPIES, target);
+    previous = target + ".old-" + Date.now();
+    try { fs.renameSync(target, previous); }
+    catch (e) {
+      throw new Error("Claude (SmartRTL) could not replace its copy.\n" +
+        `The new copy is ready in ${building} (${e.code || e.message}).`);
+    }
+  }
+  try { fs.renameSync(building, target); }
+  catch (e) { if (previous) fs.renameSync(previous, target); throw e; }
+  selectCopy(target);
+  if (prepare) {
+    keepIcon(target);
+  } else {
+    shortcut(target);
+    removeOtherCopies(COPIES, target);
+  }
+  console.log(`done: ${target}`);
+}
+
+async function buildCopy(building, source, version) {
+  execFileSync(process.execPath, [path.join(APP_ROOT, "build/bundle-payload.js")], { stdio: "inherit" });
   requireWithin(COPIES, building);
   fs.rmSync(building, { recursive: true, force: true });
   console.log(`copying Claude ${version} ...`);
@@ -130,32 +172,17 @@ async function main() {
   fs.writeFileSync(path.join(building, MARKER), JSON.stringify({
     version, from: source, patchedAt: new Date().toISOString(), patchRevision: PATCH_REVISION,
     relaunch: `powershell.exe ${LAUNCH_ARGS}`,
+    maintenance: path.join(APP_ROOT, "src", "update-copy.ps1"),
   }, null, 1));
-
-  // 5. in place. The old copy is moved aside first: a move either happens whole or not at
-  // all, so a copy that is open is never left half deleted.
-  if (fs.existsSync(target)) {
-    requireWithin(COPIES, target);
-    try { fs.renameSync(target, target + ".old-" + Date.now()); }
-    catch (e) {
-      throw new Error("Claude (SmartRTL) is open. Quit it (tray icon by the clock -> Quit) and run this again.\n" +
-        `The new copy is ready in ${building}.`);
-    }
-  }
-  fs.renameSync(building, target);
-  shortcut(target);
-  removeOtherCopies(COPIES, target);
-  console.log(`done: ${target}`);
 }
 
-// launch.ps1 only ever opens the copy of the installed version, so every other copy - older
-// versions and the ones set aside above - is never used again, and each is about 0.75 GB. One
-// that is open stays whole, for the next rebuild to take away: Windows can rename the folder of
-// a running program, but never delete the program itself, so its claude.exe goes first.
+// Automatic maintenance prunes after the new copy has actually been launched. Windows
+// can rename a running program's directory, but cannot delete the executable.
 function removeOtherCopies(copies, keep) {
   for (const entry of fs.readdirSync(copies, { withFileTypes: true })) {
     const dir = path.join(copies, entry.name);
-    if (!entry.isDirectory() || dir === keep || entry.name.endsWith(".building")) continue;
+    if (!entry.isDirectory() || dir === keep ||
+        !/^\d+\.\d+\.\d+\.\d+(?:\.r\d+)?(?:\.old-\d+)?(?:\.removing)?$/.test(entry.name)) continue;
     const doomed = entry.name.endsWith(".removing") ? dir : dir + ".removing";
     requireWithin(copies, doomed);
     try {
@@ -184,8 +211,7 @@ function keepIcon(target) {
   }
 }
 
-// Start menu: "Claude (SmartRTL)" runs launch.ps1, which makes a fresh copy whenever the
-// installed Claude has updated, then opens it. Windows keeps shortcuts of its own for the
+// Start menu: "Claude (SmartRTL)" runs launch.ps1 to activate the ready copy. Windows keeps shortcuts of its own for the
 // copy's taskbar button - a pin, and the one it saves when the copy is opened - and does not
 // follow this one when it changes: those are pointed at the kept icon too.
 function shortcut(target) {
@@ -204,5 +230,18 @@ function shortcut(target) {
   console.log(`shortcut: ${link}`);
 }
 
-if (require.main === module) main().catch((e) => { console.error(e.message || e); process.exit(1); });
+// Direct installs, background checks and the first launch share the worker's OS mutex.
+function install() {
+  const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "update-copy.ps1"),
+    "-Install", "-NodePath", process.execPath];
+  if (process.argv.includes("--force")) args.push("-ForceBuild");
+  const index = process.argv.indexOf("--package-info");
+  if (index >= 0) args.push("-PackageInfo", process.argv[index + 1]);
+  execFileSync("powershell.exe", args, { stdio: "inherit", windowsHide: true });
+}
+
+if (require.main === module) {
+  const run = process.argv.includes("--locked") ? main : install;
+  Promise.resolve().then(run).catch((e) => { console.error(e.message || e); process.exitCode = 1; });
+}
 module.exports = { removeOtherCopies, keepIcon };
