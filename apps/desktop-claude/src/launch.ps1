@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $copies = Join-Path $env:LOCALAPPDATA 'SmartRTL\claude'
 $copyName = '^(?<version>\d+\.\d+\.\d+\.\d+)(?:\.r(?<revision>\d+))?$'
 $worker = Join-Path $PSScriptRoot 'update-copy.ps1'
+$installed = '\\WindowsApps\\Claude_[^\\]+__pzs8sxrjxfjjc\\app\\claude\.exe$'
 
 function Get-ReadyExe([string]$name) {
     if ($name -notmatch $copyName) { return }
@@ -48,6 +49,32 @@ function Get-RunningCopy {
     }
 }
 
+function Get-OriginalWindow([switch]$Running) {
+    foreach ($process in (Get-Process -Name Claude -ErrorAction SilentlyContinue)) {
+        try { $exe = "$($process.Path)"; $window = [long]$process.MainWindowHandle } catch { continue }
+        if ($exe -match $installed -and ($Running -or $window)) { return [IntPtr]$window }
+    }
+}
+
+# Only the installed Claude gets the Linux workspace: Claude's VM service refuses a caller that is
+# not its signed claude.exe under WindowsApps. So it runs beside the copy, and it starts first -
+# a Claude started after the copy hands its launch to the copy and closes.
+function Start-Original {
+    Start-Process -FilePath 'shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude'
+    $until = [DateTime]::UtcNow.AddSeconds(20)
+    do {
+        $window = Get-OriginalWindow
+        if ($window) {
+            try {
+                Add-Type -Namespace SmartRTL -Name Window -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);'
+                [void][SmartRTL.Window]::ShowWindowAsync($window, 6)  # minimized, out of the copy's way
+            } catch { }
+            return
+        }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $until)
+}
+
 $built = $false
 while ($true) {
     $runningExe = Get-RunningCopy
@@ -57,6 +84,10 @@ while ($true) {
     if ($built) { throw 'No completed Claude (SmartRTL) copy is available.' }
     & $worker -WaitForBuild
     $built = $true
+}
+
+if (-not $runningExe -and $null -eq (Get-OriginalWindow -Running)) {
+    try { Start-Original } catch { Write-Warning "Could not start the installed Claude: $_" }
 }
 
 $previousStatus = $env:SMARTRTL_STATUS_DIRECTORY

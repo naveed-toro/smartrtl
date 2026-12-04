@@ -4674,6 +4674,18 @@ points at the copy, the `claude://` registration.
   own cream and orange, the owner's choice: it should read as part of Claude's icon - a hint on
   a glance, not something that catches the eye. The copy's button does not show Claude's jump
   list (recent sessions), which belongs to the installed app's button.
+- **The copy has no Linux workspace, and cannot have one** (found 2026-12-04). Claude's VM service
+  checks every caller: signed by Anthropic and started from Claude's own folder under
+  `WindowsApps`. The copy is neither and is refused each time ("was not started from the package
+  directory"). The service's log goes back to 2026-08-04 and never opened a workspace for the
+  copy, so "Cowork working" on 2026-09-25 cannot have meant the local workspace. The check is
+  Anthropic's security and is not worked around. The installed Claude runs beside the copy and
+  does that work: the shortcut starts it first, minimized, then the copy. The order matters - a
+  Claude started after the copy hands its launch to the copy and closes. The two also present one
+  device to claude.ai, and the newest connection takes it over ("device_id held by a live
+  connection"); a chat typed in the copy then lost the workspace again. So the copy never connects
+  as the device (revision 8): its device socket is sent to a closed local port, by either of the two
+  ways Claude dials it, and the installed Claude serves every chat's tools.
 - **The assistant's own safety mode refused this work** as weakening security - running the
   copy, and every step after. The owner switched the mode and approved each step himself.
 

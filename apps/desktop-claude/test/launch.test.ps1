@@ -9,6 +9,7 @@ $pointer = Join-Path $copies 'ready-copy.txt'
 $calls = [Collections.Generic.List[string]]::new()
 $processSnapshots = [Collections.Generic.Queue[object]]::new()
 $original = @{ Path = Join-Path $env:ProgramFiles 'WindowsApps\Claude_2.0.0.0_x64__pzs8sxrjxfjjc\app\claude.exe' }
+$shownOriginal = @{ Path = $original.Path; MainWindowHandle = 42 }
 
 function New-TestCopy([string]$name, [string]$version, [int]$revision) {
     $dir = Join-Path $copies $name
@@ -30,9 +31,12 @@ function Invoke-CommandInDesktopPackage($Command, $PackageFamilyName, $AppId, [s
     $calls.Add((Split-Path (Split-Path $Command -Parent) -Leaf))
 }
 function Start-Process($FilePath, $ArgumentList, $WindowStyle, [switch]$Wait) {
+    # $script: here is the launcher's own scope: the started Claude is seen until this launch ends.
+    if ($FilePath -eq 'shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude') { $calls.Add('original'); $script:resident = $shownOriginal; return }
     if ($Wait -or $WindowStyle -ne 'Hidden' -or -not $ArgumentList.Contains($worker)) { throw 'Expected a detached background check' }
     $calls.Add('background')
 }
+function Add-Type { $calls.Add('minimized') }
 function Expect([string]$expected) {
     if (($calls -join ',') -ne $expected) { throw "Expected '$expected', got '$($calls -join ',')'" }
     $calls.Clear()
@@ -44,20 +48,22 @@ try {
     Set-Content -LiteralPath $worker -Value 'param([switch]$WaitForBuild); if (-not $WaitForBuild) { throw "missing wait" }; $calls.Add("first-build"); New-TestCopy "1.0.0.0" "1.0.0.0" 5'
     $processSnapshots.Enqueue($null)      # first install starts with no Claude
     $processSnapshots.Enqueue($original)  # the original opens while the worker is building
+    $processSnapshots.Enqueue($original)  # and is left as it is
     & $launcher
     Expect 'first-build,1.0.0.0,background'
     New-TestCopy '2.0.0.0.r6.building' '2.0.0.0' 6
     New-TestCopy '3.0.0.0' '3.0.0.0' 5
     [IO.File]::Delete((Join-Path $copies '3.0.0.0\resources\app.asar'))
-    & $launcher
-    Expect '1.0.0.0,background'
+    & $launcher                           # with no Claude open, the installed one starts first
+    Expect 'original,minimized,1.0.0.0,background'
     New-TestCopy '2.0.0.0.r6' '2.0.0.0' 6
     [IO.File]::WriteAllText($pointer, '2.0.0.0.r6')
     $resident = @{ Path = Join-Path $copies '1.0.0.0\claude.exe' }
     1..10 | ForEach-Object { & $launcher; Expect '1.0.0.0' }
     $resident = $null
     & $launcher
-    Expect '2.0.0.0.r6,background'
+    Expect 'original,minimized,2.0.0.0.r6,background'
+    $resident = $shownOriginal            # it stays open
     [IO.File]::WriteAllText($pointer, '1.0.0.0')  # a package rollback
     & $launcher
     Expect '1.0.0.0,background'

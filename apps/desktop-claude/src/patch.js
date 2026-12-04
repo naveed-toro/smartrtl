@@ -28,8 +28,8 @@ const SMART_HOME = process.env.SMARTRTL_HOME || path.join(process.env.LOCALAPPDA
 const COPIES = path.join(SMART_HOME, "claude");
 const MARKER = "smartrtl-patched.json";
 // A revision gets its own directory so preparing it cannot replace a running executable.
-// 7 restores Claude's native Quick Entry tray click.
-const PATCH_REVISION = 7;
+// 7 restores Claude's native Quick Entry tray click. 8 leaves this computer's tools to the installed Claude.
+const PATCH_REVISION = 8;
 const ICON = "smartrtl-icon";   // .png for the windows, .ico for the shortcut and a pin
 const HOOK_LINE = 'require("./smartrtl-hook.js");';
 const APP_ROOT = path.resolve(__dirname, "..");

@@ -14,6 +14,8 @@
 // are titled "Claude". The copy's windows get a taskbar button of their own with Claude's icon
 // marked in its corner (packages/mark), and "(SmartRTL)" after their titles and the tray
 // tooltip. And a click on one of the copy's notifications no longer opens the installed app.
+//
+// And it leaves this computer's tools to the installed Claude, which alone gets the workspace.
 "use strict";
 try {
   const { app, autoUpdater } = require("electron");
@@ -141,6 +143,36 @@ try {
       };
     }
   } catch (e) { /* the copy works the same, only unmarked */ }
+
+  // This computer's tools - the workspace shell, files, computer use - are served by the installed
+  // Claude. Both apps present one device to claude.ai and the newest connection takes it over, and
+  // only the installed Claude gets the Linux workspace: Claude's VM service refuses the copy. So the
+  // copy never connects as the device, and a chat typed in the copy is still served by the
+  // installed app. Claude dials that socket two ways, through Electron or through Node; both stop.
+  try {
+    const BRIDGE = /^bridge(-staging)?\.claudeusercontent\.com$/;
+    const NOWHERE = "wss://localhost:1/";   // refused at once; nothing leaves the machine
+    const device = (url) => {
+      try { const u = new URL(String(url)); return BRIDGE.test(u.hostname) && u.pathname.startsWith("/devices/"); }
+      catch (e) { return false; }
+    };
+    const { net } = require("electron");
+    if (net && typeof net.WebSocket === "function") {
+      net.WebSocket = new Proxy(net.WebSocket, {
+        construct: (target, [url, ...rest], newTarget) =>
+          Reflect.construct(target, [device(url) ? NOWHERE : url, ...rest], newTarget),
+      });
+    }
+    const https = require("https");
+    const request = https.request;
+    https.request = function (options, ...rest) {
+      if (options && typeof options === "object" && !(options instanceof URL) &&
+          BRIDGE.test(String(options.hostname || options.host || "")) && String(options.path || "").startsWith("/devices/")) {
+        options = { ...options, host: "localhost", hostname: "localhost", port: 1, servername: "localhost" };
+      }
+      return request.call(this, options, ...rest);
+    };
+  } catch (e) { /* the copy connects as the device, as before */ }
 
   // Its notifications. The copy shows them under the installed app's package identity, so a
   // click on one also makes Windows start the installed app's claude.exe, with the

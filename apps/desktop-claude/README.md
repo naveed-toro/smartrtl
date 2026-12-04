@@ -17,8 +17,20 @@ npm run patch
 ```
 
 Open **Claude (SmartRTL)** from Start for the RTL copy and **Claude** for the original.
-You can open them in either order and keep both windows open. Clicking the SmartRTL
-shortcut again reopens the running RTL copy, including when the original is also open.
+The copy gets no Linux workspace (below), so the installed Claude runs beside it: when it is
+not open, the SmartRTL shortcut starts it first, minimized, and then the copy. If you open the
+installed Claude yourself, open it first - one started after the copy hands its launch to the
+copy and closes. Clicking the SmartRTL shortcut again reopens the running RTL copy, including
+when the original is also open.
+
+### The Linux workspace (2026-12-04)
+
+Claude's VM service (`C:\ProgramData\Claude\Logs\cowork-service.log`) gives the workspace only
+to the signed `claude.exe` started from Claude's folder under `WindowsApps`. The copy is refused
+("was not started from the package directory"), so the workspace shell works only through the
+installed Claude. Both apps also present one device to claude.ai, and the newest connection takes
+it over. So the copy never connects as the device: the workspace shell, files and computer use of
+a chat typed in the copy are served by the installed Claude. Keep it open while working in the copy.
 
 The copy has a taskbar button of its own, with Claude's icon marked in its lower right corner,
 and "Claude (SmartRTL)" as its window title (Alt+Tab, the taskbar preview) and tray tooltip. A
@@ -68,10 +80,10 @@ the copy, the `claude://` registration. The installed Claude was never changed.
 | | |
 |---|---|
 | `src/patch.js` | makes the copy, loads the hook first, turns off the asar integrity check, marks its icon (`packages/mark`) |
-| `src/hook.js` | runs inside the copy: hands claude.ai pages the payload, refuses `claude://`, marks the copy, keeps a click on its notifications from opening the installed Claude |
+| `src/hook.js` | runs inside the copy: hands claude.ai pages the payload, refuses `claude://`, marks the copy, keeps a click on its notifications from opening the installed Claude, leaves this computer's tools to the installed Claude |
 | `src/injected/payload.js` | the claude.ai adapter - where the answers, the box and sent messages are |
 | `build/bundle-payload.js` | builds `dist/payload.js` from the rule, the engine and the adapter |
-| `src/launch.ps1` | opens the running or last prepared copy under the installed package identity |
+| `src/launch.ps1` | starts the installed Claude first when it is not open, then opens the running or last prepared copy under the installed package identity |
 | `src/update-copy.ps1` | coordinates copy preparation from the shortcut, running app and manual install |
 | `src/uninstall.js` | takes all of it away |
 
