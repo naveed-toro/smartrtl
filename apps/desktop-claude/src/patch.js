@@ -29,11 +29,15 @@ const COPIES = path.join(SMART_HOME, "claude");
 const MARKER = "smartrtl-patched.json";
 // A revision gets its own directory so preparing it cannot replace a running executable.
 // 7 restores Claude's native Quick Entry tray click. 8 leaves this computer's tools to the installed Claude.
-const PATCH_REVISION = 8;
+// 9 gives a new pin of the copy's button the headless start.
+const PATCH_REVISION = 9;
 const ICON = "smartrtl-icon";   // .png for the windows, .ico for the shortcut and a pin
 const HOOK_LINE = 'require("./smartrtl-hook.js");';
 const APP_ROOT = path.resolve(__dirname, "..");
 const LAUNCH_ARGS = `-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${path.join(APP_ROOT, "src", "launch.ps1")}"`;
+// With Windows Terminal as the default terminal, "-WindowStyle Hidden" still puts a console on the
+// taskbar while the launcher runs. Under conhost --headless PowerShell gets no window at all.
+const LAUNCH = `--headless powershell.exe ${LAUNCH_ARGS}`;
 
 function requireWithin(root, target) {
   const relative = path.relative(path.resolve(root), path.resolve(target));
@@ -171,7 +175,7 @@ async function buildCopy(building, source, version) {
 
   fs.writeFileSync(path.join(building, MARKER), JSON.stringify({
     version, from: source, patchedAt: new Date().toISOString(), patchRevision: PATCH_REVISION,
-    relaunch: `powershell.exe ${LAUNCH_ARGS}`,
+    relaunch: `conhost.exe ${LAUNCH}`,
     maintenance: path.join(APP_ROOT, "src", "update-copy.ps1"),
   }, null, 1));
 }
@@ -213,7 +217,7 @@ function keepIcon(target) {
 
 // Start menu: "Claude (SmartRTL)" runs launch.ps1 to activate the ready copy. Windows keeps shortcuts of its own for the
 // copy's taskbar button - a pin, and the one it saves when the copy is opened - and does not
-// follow this one when it changes: those are pointed at the kept icon too.
+// follow this one when it changes: those are pointed at the kept icon and the headless start too.
 function shortcut(target) {
   const q = (s) => s.replace(/'/g, "''");
   const link = path.join(process.env.APPDATA, "Microsoft", "Windows", "Start Menu", "Programs", "Claude (SmartRTL).lnk");
@@ -221,12 +225,14 @@ function shortcut(target) {
   const icon = `'${q(keepIcon(target))},0'`;
   execFileSync("powershell.exe", ["-NoProfile", "-Command",
     `$shell=New-Object -ComObject WScript.Shell;$s=$shell.CreateShortcut('${q(link)}');` +
-    `$s.TargetPath='powershell.exe';$s.Arguments='${q(LAUNCH_ARGS)}';$s.WindowStyle=7;` +
+    `$s.TargetPath='conhost.exe';$s.Arguments='${q(LAUNCH)}';$s.WindowStyle=7;` +
     `$s.WorkingDirectory='${q(APP_ROOT)}';$s.IconLocation=${icon};$s.Save();` +
     `$app=New-Object -ComObject Shell.Application;` +
     `Get-ChildItem -LiteralPath '${q(pinned)}' -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {` +
     `if ($app.Namespace($_.DirectoryName).ParseName($_.Name).ExtendedProperty('System.AppUserModel.ID') -eq 'SmartRTL.Claude') {` +
-    `$p=$shell.CreateShortcut($_.FullName);if ($p.IconLocation -ne ${icon}) {$p.IconLocation=${icon};$p.Save()}}}`]);
+    `$p=$shell.CreateShortcut($_.FullName);$c=$p.IconLocation -ne ${icon};$p.IconLocation=${icon};` +
+    `if ($p.TargetPath -notlike '*\\conhost.exe') {$p.TargetPath='conhost.exe';$p.Arguments='${q(LAUNCH)}';$c=$true};` +
+    `if ($c) {$p.Save()}}}`]);
   console.log(`shortcut: ${link}`);
 }
 

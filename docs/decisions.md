@@ -4680,7 +4680,8 @@ points at the copy, the `claude://` registration.
   directory"). The service's log goes back to 2026-08-04 and never opened a workspace for the
   copy, so "Cowork working" on 2026-09-25 cannot have meant the local workspace. The check is
   Anthropic's security and is not worked around. The installed Claude runs beside the copy and
-  does that work: the shortcut starts it first, minimized, then the copy. The order matters - a
+  does that work: the shortcut starts it first, in its tray with no window (Claude's own
+  `--startup`, as at sign-in), then the copy. The order matters - a
   Claude started after the copy hands its launch to the copy and closes. The two also present one
   device to claude.ai, and the newest connection takes it over ("device_id held by a live
   connection"); a chat typed in the copy then lost the workspace again. So the copy never connects

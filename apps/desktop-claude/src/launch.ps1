@@ -49,25 +49,38 @@ function Get-RunningCopy {
     }
 }
 
-function Get-OriginalWindow([switch]$Running) {
+function Get-OriginalProcess {
     foreach ($process in (Get-Process -Name Claude -ErrorAction SilentlyContinue)) {
-        try { $exe = "$($process.Path)"; $window = [long]$process.MainWindowHandle } catch { continue }
-        if ($exe -match $installed -and ($Running -or $window)) { return [IntPtr]$window }
+        try { if ("$($process.Path)" -match $installed) { $process } } catch { }
     }
 }
 
 # Only the installed Claude gets the Linux workspace: Claude's VM service refuses a caller that is
-# not its signed claude.exe under WindowsApps. So it runs beside the copy, and it starts first -
-# a Claude started after the copy hands its launch to the copy and closes.
-function Start-Original {
-    Start-Process -FilePath 'shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude'
+# not its signed claude.exe under WindowsApps. So it runs beside the copy, started first and kept in
+# its tray: "--startup" is how Claude starts at sign-in, with no window and no taskbar button.
+function Start-Original([string]$copyExe) {
+    $installedExe = $null
+    try {
+        $marker = [IO.File]::ReadAllText((Join-Path (Split-Path $copyExe -Parent) 'smartrtl-patched.json')) | ConvertFrom-Json
+        $installedExe = Join-Path $marker.from 'claude.exe'
+    } catch { }
+    $hide = -not ($installedExe -and [IO.File]::Exists($installedExe))
+    if ($hide) {
+        # Claude has updated since this copy was made: its usual start, then its window is hidden.
+        Start-Process -FilePath 'shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude'
+    } else {
+        Invoke-CommandInDesktopPackage -PackageFamilyName 'Claude_pzs8sxrjxfjjc' -AppId 'Claude' -Command $installedExe -Args '--startup' -PreventBreakaway
+    }
+    # Started means past its single-instance check: a second process of its own, or its window.
     $until = [DateTime]::UtcNow.AddSeconds(20)
     do {
-        $window = Get-OriginalWindow
+        $processes = @(Get-OriginalProcess)
+        if (-not $hide -and $processes.Count -ge 2) { return }
+        $window = $processes | ForEach-Object { try { [long]$_.MainWindowHandle } catch { 0 } } | Where-Object { $_ } | Select-Object -First 1
         if ($window) {
             try {
                 Add-Type -Namespace SmartRTL -Name Window -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);'
-                [void][SmartRTL.Window]::ShowWindowAsync($window, 6)  # minimized, out of the copy's way
+                [void][SmartRTL.Window]::ShowWindowAsync([IntPtr]$window, 0)  # hidden; its tray icon stays
             } catch { }
             return
         }
@@ -86,8 +99,8 @@ while ($true) {
     $built = $true
 }
 
-if (-not $runningExe -and $null -eq (Get-OriginalWindow -Running)) {
-    try { Start-Original } catch { Write-Warning "Could not start the installed Claude: $_" }
+if (-not $runningExe -and -not @(Get-OriginalProcess).Count) {
+    try { Start-Original $copyExe } catch { Write-Warning "Could not start the installed Claude: $_" }
 }
 
 $previousStatus = $env:SMARTRTL_STATUS_DIRECTORY
@@ -103,7 +116,8 @@ try {
 if (-not $runningExe) {
     $launched = Split-Path (Split-Path $copyExe -Parent) -Leaf
     try {
-        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList (
-            '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}" -LaunchedCopy "{1}"' -f $worker, $launched)
+        # conhost --headless: no console on the taskbar, as for the shortcut itself (patch.js)
+        Start-Process -FilePath 'conhost.exe' -WindowStyle Hidden -ArgumentList (
+            '--headless powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}" -LaunchedCopy "{1}"' -f $worker, $launched)
     } catch { Write-Warning "Could not start the background update check: $_" }
 }

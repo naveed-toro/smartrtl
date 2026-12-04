@@ -16,12 +16,15 @@ npm install
 npm run patch
 ```
 
-Open **Claude (SmartRTL)** from Start for the RTL copy and **Claude** for the original.
-The copy gets no Linux workspace (below), so the installed Claude runs beside it: when it is
-not open, the SmartRTL shortcut starts it first, minimized, and then the copy. If you open the
-installed Claude yourself, open it first - one started after the copy hands its launch to the
-copy and closes. Clicking the SmartRTL shortcut again reopens the running RTL copy, including
-when the original is also open.
+Open **Claude (SmartRTL)** from Start for the RTL copy and **Claude** for the original. The
+copy gets no Linux workspace (below), so the installed Claude runs beside it: when it is not
+open, the SmartRTL shortcut starts it first, in its tray with no window or taskbar button
+(Claude's own `--startup`, as at sign-in), and then the copy. **Show App** in that tray icon's
+menu opens its window. If you open the installed Claude yourself, open it first - one started
+after the copy hands its launch to the copy and closes. Clicking the SmartRTL shortcut again
+reopens the running RTL copy, including when the original is also open. The shortcut and a pin
+run the launcher under `conhost.exe --headless`, so no console shows on the taskbar, even with
+Windows Terminal as the default terminal.
 
 ### The Linux workspace (2026-12-04)
 
