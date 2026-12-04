@@ -20,3 +20,6 @@ apps/vscode-claude/icon-preview.png
 
 # An editor's generated copy of CLAUDE.md - not part of this repository.
 AGENTS.md
+
+# Local working notes, logs and tests for AI-assisted work; never pushed.
+_sandbox/
