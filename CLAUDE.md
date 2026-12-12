@@ -107,6 +107,10 @@ If the answer is no, it is not a finding.
 
 ## Working in this repository
 
+- **Before building around a host, or repairing such a workaround again, check whether the host
+  now offers a cleaner road.** Re-test the routes `docs/decisions.md` rejected (section 54 above
+  all) - the host changes faster than these notes. Section 60 is what skipping it cost: the
+  desktop copy was built 12 days after the clean road had opened, and repaired for 78 days more.
 - **Commits belong to the owner.** Write the commit message out; do not stage and do not
   commit unless you have been asked to in that session. One commit is one change.
 - **Read-only git commands take `--no-optional-locks`**, or an `index.lock` is left behind
