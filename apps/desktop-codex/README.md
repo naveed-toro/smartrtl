@@ -33,6 +33,8 @@ icon, and a pin of the marked button opens ChatGPT (SmartRTL). Both icons are wr
 - `src/`: adapter, pipe client, task launcher and GUI host source.
 - `build/build-host.ps1`: builds the GUI host into ignored `dist/` using Windows .NET.
 - `.runtime/`: ignored local requests, task ownership records and diagnostic reports.
+- `.runtime/start-history.jsonl`: one line per start - when, how long, how it ended, and what the
+  latest reports said - kept across starts, so a start that failed can still be read after the next one.
 - `../../packages/core` and `../../packages/dom`: shared engine sources, read directly.
 
 No runtime reports, binaries or copies of the shared engine belong in Git. Moving this
