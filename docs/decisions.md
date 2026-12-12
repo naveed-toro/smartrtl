@@ -5040,3 +5040,65 @@ Live, on Codex 26.1111.21308 in VS Code 1.146: Codex starts; an old answer's Urd
 paragraphs, the ones opening with an English word included, read right to left and English
 ones left to right; the box reads "useState کیا ہے" right to left and "Hello world" left to
 right.
+
+---
+
+## 60. The desktop copy retires: the installed Claude serves the tools, the browser shows the text
+
+> apps/chrome, 0.0.1; apps/desktop-claude retired. The owner's decision, 2026-12-12.
+
+### Why
+
+The copy kept breaking in a new place each time it was fixed. Section 54 already found the
+root: Claude's VM service gives the Linux workspace only to its own signed `claude.exe`, so the
+installed Claude had to run beside the copy, and every arrangement between the two was a new
+way to fail. Revision 9 started the installed Claude in its tray with no window; it served the
+chat's tools, and a permission dialog that needs its window could not show ("Claude desktop
+window isn't available"). No folder, so no workspace shell. That is the game of cat and mouse
+the owner had written down as the thing to get out of.
+
+### What changed since section 54
+
+Section 54 rejected claude.ai in a browser because "none of the tools are there". That was
+true on 2026-09-25 and is not any more: a chat is now linked to the computer through the
+installed Claude, wherever it is read. Seen on 2026-12-12, the same chat opened in the browser
+shows the computer as connected, and from a message typed there the workspace shell ran and a
+folder permission was granted at once.
+
+### What was built
+
+- **apps/chrome**: one content script on `https://claude.ai/*`, in the page's own world, no
+  permissions. It is the desktop copy's claude.ai adapter with the shared rule and engine,
+  built by `build/bundle.js`. Nothing of Claude's is copied or patched, so a Claude update
+  cannot break it; a change in claude.ai's page at worst switches it off (roadmap rule 3).
+- **The owner's machine**: the installed Claude runs as Anthropic ships it and serves every
+  tool. Chats are read and typed in an Edge app window (`--app=https://claude.ai/`), opened by
+  a "Claude (SmartRTL)" shortcut pinned to the taskbar, with the copy's marked icon kept in
+  `%LOCALAPPDATA%\SmartRTL\web-app`.
+
+### What was tried for the taskbar, and failed
+
+- **Edge's own install** makes claude.ai a Windows package (`claude.ai-18877962_...!App`).
+  Edge's Allow and "Pin to Start" did nothing on this machine. A shortcut carrying the
+  package's AppUserModelID grouped the window under the pin with our icon, and could not be
+  launched ("This file does not have an app associated with it"), from the pin or the desktop.
+- **A shortcut written from scratch** (LinkInfo only) did not open at all.
+- **What works**: Edge's own taskbar shortcut as the template - target `msedge.exe`, arguments
+  `--profile-directory=Default --app=https://claude.ai/`, our icon, AppUserModelID
+  `MSEdge.claude.ai_/` (Edge's browser ID for the Default profile is `MSEdge`, read from its
+  pin; an app window is named host + "_" + path). The owner pinned it and it opens.
+
+### What it costs, said plainly
+
+- The installed Claude's own window still shows the text the wrong way round. That window is
+  the locked door; reading happens in the browser window.
+- The chat window is a browser window, so computer use cannot click inside it. It never needs
+  to; computer use hides it before working on other apps, as it hides the desktop app.
+
+### Removed from the machine
+
+The copy (820 MB), its status reports, its September profile and its Start menu launcher.
+`%APPDATA%\Claude`, the copy's login, is a Claude data folder the tools cannot open and was
+left. Record: `Desktop\C-Drive-Cleanup\12_2026-12-12_SmartRTL-Claude-copy-retired_DELETED.md`.
+apps/desktop-claude stays in the repository as the record of section 54 and can rebuild the
+copy (`npm run patch`).

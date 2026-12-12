@@ -1,5 +1,10 @@
 # SmartRTL for the Claude desktop app
 
+> **Retired on 2026-12-12.** The installed Claude now serves every tool and claude.ai is read in
+> an Edge app window with [apps/chrome](../chrome). Why, and what was removed from the owner's
+> machine: [docs/decisions.md](../../docs/decisions.md), section 60. Kept as the record, and
+> `npm run patch` can still rebuild the copy.
+
 A copy of the Claude desktop app that shows mixed Urdu/English text in the direction the
 formula gives it - the same rule and engine as the VS Code extension. The installed Claude is
 never touched and keeps updating.

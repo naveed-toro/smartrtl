@@ -114,9 +114,9 @@ nothing else would have found it.
 | surface | how the fix is delivered | state |
 |---|---|---|
 | Claude Code in VS Code | companion extension, patches the webview bundle | done at 0.4.1; tested live; not published yet |
-| AI chat sites in the browser | Chrome extension, one adapter per site | next |
+| AI chat sites in the browser | Chrome extension, one adapter per site | claude.ai at 0.0.1, apps/chrome; tested live in Edge, in tabs and in an app window (decisions.md 60) |
 | a markdown editor | three surfaces of its own - VS Code, desktop, web | shape not decided |
-| Claude desktop app | patched copy in the installed package context | personal preview; native update check verified, future update/rebuild/relaunch cycle unverified |
+| Claude desktop app | retired 2026-12-12: the installed Claude serves the tools, claude.ai is read in an Edge app window with the Chrome extension | apps/desktop-claude kept as the record (decisions.md 54, 60) |
 | Codex / ChatGPT Windows app | original installed app with private-pipe adapter | personal preview; independent GUI host, full update/relaunch cycle unverified |
 
 ## Known defects
