@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "SmartRTL for claude.ai",
+  "version": "0.0.1",
+  "description": "Sets mixed Urdu/English text on claude.ai in the direction the SmartRTL formula gives it.",
+  "content_scripts": [
+    {
+      "matches": ["https://claude.ai/*"],
+      "js": ["dist/claude-ai.js"],
+      "run_at": "document_end",
+      "world": "MAIN"
+    }
+  ]
+}

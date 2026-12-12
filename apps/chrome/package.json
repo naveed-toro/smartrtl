@@ -1,0 +1,11 @@
+{
+  "name": "smartrtl-chrome",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Chrome extension that sets the direction of mixed Urdu/English text on claude.ai by the formula.",
+  "scripts": {
+    "build": "node build/bundle.js",
+    "test": "node --test test/extension.test.cjs"
+  },
+  "license": "MIT"
+}
