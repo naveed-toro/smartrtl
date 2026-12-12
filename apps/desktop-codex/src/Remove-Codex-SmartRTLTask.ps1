@@ -26,7 +26,10 @@ foreach ($name in 'ChatGPT (SmartRTL).lnk','Codex (RTL).lnk') {
     $shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) $name
     if (Test-Path -LiteralPath $shortcutPath) {
         $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
-        if ($shortcut.TargetPath -eq $powershell -and $shortcut.Arguments -eq ('-NoProfile -WindowStyle Hidden -File "{0}" -FromShortcut' -f (Join-Path $paths.Application 'launch.ps1'))) { Remove-Item -LiteralPath $shortcutPath }
+        $launchArguments = '-NoProfile -WindowStyle Hidden -File "{0}" -FromShortcut' -f (Join-Path $paths.Application 'launch.ps1')
+        $ours = ($shortcut.TargetPath -eq $powershell -and $shortcut.Arguments -eq $launchArguments) -or
+            ($shortcut.TargetPath -eq (Join-Path $env:WINDIR 'System32\conhost.exe') -and $shortcut.Arguments -eq ('--headless "{0}" {1}' -f $powershell,$launchArguments))
+        if ($ours) { Remove-Item -LiteralPath $shortcutPath }
     }
 }
 Remove-Item -LiteralPath $recordFile

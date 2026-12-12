@@ -82,16 +82,20 @@ while ((Get-Date) -lt $liveDeadline) {
             if ($liveResult.state -in @('running','waiting-for-chat')) {
                 # Install a clear daily entry point; the packaged app's original shortcut is unchanged.
                 $programs = [Environment]::GetFolderPath('Programs')
-                $shortcutArguments = '-NoProfile -WindowStyle Hidden -File "{0}" -FromShortcut' -f (Join-Path $paths.Application 'launch.ps1')
+                # conhost --headless gives PowerShell no window at all; -WindowStyle Hidden alone still
+                # shows one when Windows Terminal is the default terminal.
+                $conhost = Join-Path $env:WINDIR 'System32\conhost.exe'
+                $shortcutArguments = '--headless "{0}" -NoProfile -WindowStyle Hidden -File "{1}" -FromShortcut' -f $powershell,(Join-Path $paths.Application 'launch.ps1')
+                $earlierArguments = '-NoProfile -WindowStyle Hidden -File "{0}" -FromShortcut' -f (Join-Path $paths.Application 'launch.ps1')
                 # The entry point's earlier name, removed only when it is this launcher's own shortcut.
                 $oldShortcut = Join-Path $programs 'Codex (RTL).lnk'
                 if (Test-Path -LiteralPath $oldShortcut) {
                     $old = (New-Object -ComObject WScript.Shell).CreateShortcut($oldShortcut)
-                    if ($old.TargetPath -eq $powershell -and $old.Arguments -eq $shortcutArguments) { Remove-Item -LiteralPath $oldShortcut }
+                    if ($old.TargetPath -eq $powershell -and $old.Arguments -eq $earlierArguments) { Remove-Item -LiteralPath $oldShortcut }
                 }
                 $shortcutPath = Join-Path $programs 'ChatGPT (SmartRTL).lnk'
                 $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
-                $shortcut.TargetPath = $powershell
+                $shortcut.TargetPath = $conhost
                 $shortcut.Arguments = $shortcutArguments
                 $shortcut.WorkingDirectory = $paths.Application
                 $lightTheme = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue).SystemUsesLightTheme -ne 0
