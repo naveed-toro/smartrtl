@@ -70,7 +70,7 @@ test("the counts the documents quote are the counts that are true", () => {
     : ["twenty", "thirty", "forty", "fifty", "sixty", "seventy"][Math.floor(n / 10) - 2] +
       (n % 10 ? "-" + WORDS[n % 10] : "");
   const counts = new Set();
-  for (let n = 1; n <= 59; n++) counts.add(inWords(n));
+  for (let n = 1; n <= 79; n++) counts.add(inWords(n));
 
   // How many sections decisions.md has is not written down here either - it is counted,
   // and every document that quotes a number has to quote that one. A test that must be

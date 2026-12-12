@@ -10,7 +10,7 @@ search for, in several languages.
 
 ## What is in here
 
-Fifty-nine sections, in the order they were written, which is the order the faults were
+Sixty sections, in the order they were written, which is the order the faults were
 found. The ones worth reading first are marked.
 
  1. [The root cause](#1-the-root-cause)
