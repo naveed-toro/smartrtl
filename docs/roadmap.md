@@ -116,7 +116,7 @@ nothing else would have found it.
 | Claude Code in VS Code | companion extension, patches the webview bundle | done at 0.4.1; tested live; not published yet |
 | AI chat sites in the browser | Chrome extension, one adapter per site | claude.ai at 0.0.1, apps/chrome; tested live in Edge, in tabs and in an app window (decisions.md 60) |
 | a markdown editor | three surfaces of its own - VS Code, desktop, web | shape not decided |
-| Claude desktop app | retired 2026-12-12: the installed Claude serves the tools, claude.ai is read in an Edge app window with the Chrome extension | apps/desktop-claude kept as the record (decisions.md 54, 60) |
+| Claude desktop app | retired 2026-12-12: the installed Claude serves the tools, claude.ai is read in an Edge app window with the Chrome extension; since 2026-12-14 the installed Claude starts with Windows, in its tray | apps/desktop-claude kept as the record (decisions.md 54, 60, 61) |
 | Codex / ChatGPT Windows app | original installed app with private-pipe adapter | personal preview; independent GUI host, full update/relaunch cycle unverified |
 
 ## Known defects

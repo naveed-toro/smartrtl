@@ -10,7 +10,7 @@ search for, in several languages.
 
 ## What is in here
 
-Sixty sections, in the order they were written, which is the order the faults were
+Sixty-one sections, in the order they were written, which is the order the faults were
 found. The ones worth reading first are marked.
 
  1. [The root cause](#1-the-root-cause)
@@ -71,6 +71,9 @@ found. The ones worth reading first are marked.
 56. [An update of Claude Code costs one restart, not two](#56-an-update-of-claude-code-costs-one-restart-not-two)
 57. [Uninstalling turns it off: VS Code's hook runs, and ours missed](#57-uninstalling-turns-it-off-vs-codes-hook-runs-and-ours-missed)
 58. [Install it and it works, uninstall it and it is gone - and nothing else](#58-install-it-and-it-works-uninstall-it-and-it-is-gone---and-nothing-else)
+59. [Codex in VS Code gets an extension of its own](#59-codex-in-vs-code-gets-an-extension-of-its-own)
+60. [The desktop copy retires: the installed Claude serves the tools, the browser shows the text](#60-the-desktop-copy-retires-the-installed-claude-serves-the-tools-the-browser-shows-the-text)
+61. [The installed Claude starts with Windows, in its tray](#61-the-installed-claude-starts-with-windows-in-its-tray)
 
 ← 6 and 7 are the rule and the design it forced. 13 is what the first live run found.
 25 and 27 are the composer crash and the decision to stop; 28 is what that would have
@@ -5102,3 +5105,49 @@ The copy (820 MB), its status reports, its September profile and its Start menu 
 left. Record: `Desktop\C-Drive-Cleanup\12_2026-12-12_SmartRTL-Claude-copy-retired_DELETED.md`.
 apps/desktop-claude stays in the repository as the record of section 54 and can rebuild the
 copy (`npm run patch`).
+
+## 61. The installed Claude starts with Windows, in its tray
+
+> No code; a setting on the owner's machine. The owner's decision, 2026-12-14.
+
+### Why
+
+Section 60 made the installed Claude the only way this computer's tools reach a chat. On
+2026-12-14 the laptop was restarted shortly before a call and the installed Claude did not
+come back with it: the chat answered, but the computer was "not connected" until the owner
+opened Claude by hand, in the middle of the call. With the copy this never came up, because
+the copy started the installed Claude in its tray. The owner asked for the same: whenever the
+browser window is in use, the installed Claude is already running in the tray.
+
+### The roads, side by side
+
+- **Claude's own Run on startup.** Windows starts Claude at sign-in with `--startup`: no
+  window, only the tray icon. It is Claude's own switch (a startup task named `ClaudeStartup`,
+  read in its code), so nothing of ours is involved and no update can break it, and it covers
+  every restart - not only the days the taskbar pin is the first thing clicked.
+- **The pin starts Claude first, then the Edge window.** Our own launcher, another rewrite of
+  the pin that section 60 had to fight for, a slower click, and no help on a day when Zoom or
+  anything else is opened first.
+- **A shortcut in the Startup folder, or a scheduled task.** The first road again, home-made.
+
+The first was chosen. The owner switched Claude on in Settings > Apps > Startup.
+
+### The worry section 60 left behind
+
+Revision 9 of the copy also kept the installed Claude in its tray, and a folder permission
+could not be shown because it needed Claude's window. Looked at again on 2026-12-14: the
+folder request now appears inside the chat, under the message, wherever the chat is read.
+With Claude closed to its tray it was granted there, and the workspace shell read the folder.
+
+### A message sent before Claude is up
+
+Startup apps arrive one at a time, so a message can go out before Claude reaches the tray.
+That message has no computer tools; nothing else is lost. Seen in the same chat on the same
+day: when Claude went offline the tools left the chat, and when it came back they returned
+with the next message, with nothing done in the chat.
+
+### Still to see
+
+A restart in which Claude is not opened by hand: Claude only in the tray, a message from the
+Edge window, the shell works, and a folder permission is granted while Claude's window has
+never been shown.
