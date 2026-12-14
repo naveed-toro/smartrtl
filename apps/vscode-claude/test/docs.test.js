@@ -100,6 +100,17 @@ test("the counts the documents quote are the counts that are true", () => {
   }
 });
 
+test("the contents list in decisions.md names every section, and each link lands on it", () => {
+  // the list stopped at 58 while the sections went on to 60, and no test noticed
+  const decisions = read("docs/decisions.md");
+  const sections = [...decisions.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => m[1] + ". " + m[2]);
+  const listed = [...decisions.matchAll(/^ ?(\d+)\. \[(.+)\]\(#([^)]+)\)( \u2190)?$/gm)];
+  assert.deepEqual(listed.map((m) => m[1] + ". " + m[2]), sections);
+  // a heading's link is GitHub's: lower case, punctuation dropped, each space a hyphen
+  const slug = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}\- _]/gu, "").replace(/ /g, "-");
+  for (const m of listed) assert.equal(m[3], slug(m[1] + ". " + m[2]), "contents link for section " + m[1]);
+});
+
 test("the big table in versions.md has the same number of columns all the way down", () => {
   // it is edited a column at a time, by hand and by script, and a row that has drifted
   // one cell wide renders as a table that is quietly wrong about which build did what.
